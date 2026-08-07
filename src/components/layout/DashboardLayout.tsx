@@ -3,6 +3,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { BookOpen, LayoutDashboard, Menu, Radio, Shield, Upload } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Sidebar } from './Sidebar'
+import { AiCoach } from '@/components/app/AiCoach'
 import { cn } from '@/lib/utils'
 
 const MOBILE_NAV = [
@@ -97,6 +98,8 @@ export function DashboardLayout() {
           </div>
         </nav>
       </div>
+
+      <AiCoach />
     </div>
   )
 }

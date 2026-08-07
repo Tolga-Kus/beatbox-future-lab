@@ -9,6 +9,7 @@ import type { AuthUser, AuthState, Profile, Organization } from '@/types/domain'
 // ============================================================
 
 interface AuthContextValue extends AuthState {
+  hasAccess: boolean
   refreshProfile: () => Promise<void>
   signOut: () => Promise<void>
 }
@@ -40,12 +41,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [organization, setOrganization] = useState<Organization | null>(null)
+  const [hasAccess, setHasAccess] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
 
   const clearAuthState = useCallback(() => {
     setUser(null)
     setProfile(null)
     setOrganization(null)
+    setHasAccess(false)
   }, [])
 
   const loadProfile = useCallback(async (userId: string, email?: string | null) => {
@@ -112,6 +115,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setOrganization((org ?? null) as Organization | null)
     } else {
       setOrganization(null)
+    }
+
+    const { data: accessData, error: accessError } = await supabase.rpc(
+      'bfl_has_active_access',
+      { p_user_id: userId }
+    )
+
+    if (accessError) {
+      console.error('[BFL Auth] Zugriffsstatus konnte nicht geprüft werden:', accessError.message)
+      setHasAccess(false)
+    } else {
+      setHasAccess(Boolean(accessData))
     }
   }, [])
 
@@ -196,6 +211,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAdmin,
         isFacilitator,
         isParticipant,
+        hasAccess: hasAccess || isAdmin,
         refreshProfile,
         signOut,
       }}

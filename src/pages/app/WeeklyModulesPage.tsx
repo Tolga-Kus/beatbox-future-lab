@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BookOpen, Clock, Target, Zap, HelpCircle, ChevronDown, ChevronUp } from 'lucide-react'
+import { BookOpen, Clock, Target, Zap, HelpCircle, ChevronDown, ChevronUp, Play, Volume2, VolumeX } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
+import { useAuth } from '@/contexts/AuthContext'
+import { useAiCoach } from '@/contexts/AiCoachContext'
 import { getPublishedChallenges, type BflChallenge } from '@/lib/db/bflLearning'
+import { AccessLocked } from '@/components/ui/AccessLocked'
 import type { BflCourse } from '@/types/database'
 
 type LoadState = 'loading' | 'ready' | 'error'
@@ -18,17 +21,53 @@ function difficultyColor(d: string | null | undefined): string {
   return 'text-bfl-green border-bfl-green/30 bg-bfl-green/10'
 }
 
+function buildModuleExplainerText(course: BflCourse): string {
+  const parts = [
+    `Modul ${course.module_number ?? ''}: ${course.title}.`,
+    course.learning_objective ? `Lernziel: ${course.learning_objective}` : null,
+    course.exercise_description ? `Übungen: ${course.exercise_description}` : null,
+    course.challenge_text ? `Challenge: ${course.challenge_text}` : null,
+  ]
+  return parts.filter(Boolean).join(' ')
+}
+
 // ── Expandable module card ────────────────────────────────
 function ModuleCard({ course, index }: { course: BflCourse; index: number }) {
   const [open, setOpen] = useState(false)
+  const { isSpeaking, speak, stop } = useAiCoach()
+  const [speakingThis, setSpeakingThis] = useState(false)
+
+  function handleExplain(e: React.MouseEvent) {
+    e.stopPropagation()
+    if (speakingThis) {
+      stop()
+      setSpeakingThis(false)
+      return
+    }
+    setSpeakingThis(true)
+    speak(buildModuleExplainerText(course))
+  }
+
+  // If speech ends (naturally or via the coach widget), drop the local highlight.
+  if (speakingThis && !isSpeaking) {
+    setSpeakingThis(false)
+  }
 
   return (
     <article className="overflow-hidden rounded-[1.5rem] border border-white/10 bg-white/[0.055] shadow-xl backdrop-blur transition-all">
       {/* Header (always visible) */}
-      <button
-        type="button"
+      <div
+        role="button"
+        tabIndex={0}
         onClick={() => setOpen((v) => !v)}
-        className="w-full text-left"
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            setOpen((v) => !v)
+          }
+        }}
+        aria-expanded={open}
+        className="w-full text-left cursor-pointer"
       >
         <div className="flex items-start gap-4 p-6">
           {/* Module number */}
@@ -56,11 +95,25 @@ function ModuleCard({ course, index }: { course: BflCourse; index: number }) {
             )}
           </div>
 
-          <div className="flex-shrink-0 text-bfl-gray-2 mt-1">
-            {open ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+          <div className="flex-shrink-0 flex items-center gap-1 mt-1">
+            <button
+              type="button"
+              onClick={handleExplain}
+              aria-label={speakingThis ? 'Vorlesen stoppen' : 'Modul vorlesen lassen'}
+              className={`p-2 rounded-lg transition-colors ${
+                speakingThis
+                  ? 'text-bfl-cyan bg-bfl-cyan/10'
+                  : 'text-bfl-gray-3 hover:text-bfl-cyan hover:bg-bfl-cyan/5'
+              }`}
+            >
+              {speakingThis ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            </button>
+            <div className="text-bfl-gray-2">
+              {open ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+            </div>
           </div>
         </div>
-      </button>
+      </div>
 
       {/* Expanded content */}
       {open && (
@@ -71,6 +124,35 @@ function ModuleCard({ course, index }: { course: BflCourse; index: number }) {
               <div>
                 <p className="text-xs font-bold text-bfl-cyan uppercase tracking-wider mb-1">Lernziel</p>
                 <p className="text-sm text-slate-300 leading-6">{course.learning_objective}</p>
+              </div>
+            </div>
+          )}
+
+          {course.video_url && (
+            <div className="flex gap-3 p-5">
+              <Play className="w-4 h-4 text-bfl-cyan flex-shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-bold text-bfl-cyan uppercase tracking-wider mb-2">Video</p>
+                <div className="aspect-video rounded-lg overflow-hidden bg-black/40">
+                  {course.video_url.includes('youtube') || course.video_url.includes('youtu.be') ? (
+                    <iframe
+                      src={course.video_url}
+                      className="w-full h-full"
+                      allowFullScreen
+                      title={course.title}
+                    />
+                  ) : (
+                    <a
+                      href={course.video_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex flex-col items-center justify-center h-full gap-2 text-slate-400 hover:text-bfl-cyan transition-colors"
+                    >
+                      <Play className="w-8 h-8" />
+                      <span className="text-sm">Video öffnen</span>
+                    </a>
+                  )}
+                </div>
               </div>
             </div>
           )}
@@ -121,6 +203,7 @@ function ModuleCard({ course, index }: { course: BflCourse; index: number }) {
 
 // ── Main page ─────────────────────────────────────────────
 export function WeeklyModulesPage() {
+  const { hasAccess } = useAuth()
   const [courses, setCourses] = useState<BflCourse[]>([])
   const [challenges, setChallenges] = useState<BflChallenge[]>([])
   const [state, setState] = useState<LoadState>('loading')
@@ -227,7 +310,14 @@ export function WeeklyModulesPage() {
       </div>
 
       {/* Workshop modules */}
-      {beatboxModules.length > 0 ? (
+      {!hasAccess ? (
+        <section>
+          <AccessLocked
+            title="Lernmodule sind Teil des Online-Zugangs"
+            description="Videos, Übungen und Challenges der 10 Workshop-Module sind für Jugendzentren mit aktivem Online-Zugang freigeschaltet. Sprich dein Jugendzentrum an oder schalte den Zugang frei."
+          />
+        </section>
+      ) : beatboxModules.length > 0 ? (
         <section>
           <h2 className="text-lg font-black text-white mb-4">
             Beatbox-Workshop Curriculum

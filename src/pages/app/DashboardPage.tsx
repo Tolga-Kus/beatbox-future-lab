@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
   Radio, BookOpen, Trophy, Upload, Star, Award,
-  ChevronRight, Zap, ArrowRight, Users, MessageSquare,
+  ChevronRight, ArrowRight, Users, MessageSquare,
   TrendingUp, Building2
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
@@ -12,6 +12,7 @@ import { Card } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { LoadingState } from '@/components/ui/LoadingState'
+import { AccessLocked } from '@/components/ui/AccessLocked'
 import { getNextFriday, getCountdown } from '@/lib/utils'
 import type { BflCourse } from '@/types/database'
 
@@ -21,53 +22,41 @@ function CountdownBox({ value, label }: { value: number; label: string }) {
     <div className="flex flex-col items-center">
       <motion.span
         key={value}
-        initial={{ y: -8, opacity: 0 }}
+        initial={{ y: -6, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        className="font-mono font-bold text-2xl text-bfl-cyan leading-none"
+        className="font-mono font-medium text-3xl text-bfl-white leading-none tabular-nums"
       >
         {String(value).padStart(2, '0')}
       </motion.span>
-      <span className="text-xs text-bfl-gray-2 mt-1">{label}</span>
+      <span className="text-[11px] text-bfl-gray-2 mt-2 uppercase tracking-wider">{label}</span>
     </div>
   )
 }
 
-// ── Quick action button ────────────────────────────────────
-function QuickAction({
-  to, icon, label, color = 'cyan',
-}: {
-  to: string
-  icon: React.ReactNode
-  label: string
-  color?: string
-}) {
+// ── Quick action row ────────────────────────────────────────
+function QuickAction({ to, icon, label }: { to: string; icon: React.ReactNode; label: string }) {
   return (
-    <Link to={to}>
-      <motion.div
-        whileHover={{ y: -2, transition: { duration: 0.15 } }}
-        className="flex flex-col items-center gap-2 p-4 rounded-xl bg-bfl-navy border border-bfl-gray-3 hover:border-bfl-cyan/30 transition-all cursor-pointer"
-      >
-        <div className={`w-9 h-9 rounded-lg bg-${color}/10 flex items-center justify-center text-${color}`}>
-          {icon}
-        </div>
-        <span className="text-xs text-bfl-gray-1 text-center leading-tight">{label}</span>
-      </motion.div>
+    <Link
+      to={to}
+      className="flex items-center gap-3 px-4 py-3.5 hover:bg-bfl-navy-3/60 transition-colors group"
+    >
+      <span className="text-bfl-gray-2 group-hover:text-bfl-cyan transition-colors">{icon}</span>
+      <span className="text-sm text-bfl-gray-1 group-hover:text-bfl-white transition-colors">{label}</span>
     </Link>
   )
 }
 
-// ── Admin stat card ────────────────────────────────────────
+// ── Admin stat ─────────────────────────────────────────────
 function AdminStat({ label, value, icon, to }: { label: string; value: number | string; icon: React.ReactNode; to: string }) {
   return (
-    <Link to={to}>
-      <div className="flex items-center gap-3 p-4 rounded-xl bg-bfl-navy border border-bfl-gray-3 hover:border-bfl-cyan/30 transition-all">
-        <div className="w-9 h-9 rounded-lg bg-bfl-cyan/10 flex items-center justify-center text-bfl-cyan flex-shrink-0">
-          {icon}
-        </div>
-        <div className="min-w-0">
-          <p className="text-lg font-bold text-bfl-white font-mono">{value}</p>
-          <p className="text-xs text-bfl-gray-2 truncate">{label}</p>
-        </div>
+    <Link
+      to={to}
+      className="flex items-center gap-3 px-5 py-4 border-l border-bfl-gray-3 first:border-l-0 hover:bg-bfl-navy-3/40 transition-colors"
+    >
+      <span className="text-bfl-gray-3">{icon}</span>
+      <div className="min-w-0">
+        <p className="text-2xl font-display font-medium text-bfl-white tabular-nums leading-none">{value}</p>
+        <p className="text-[11px] text-bfl-gray-2 mt-1.5 uppercase tracking-wide truncate">{label}</p>
       </div>
     </Link>
   )
@@ -82,7 +71,7 @@ function roleLabel(role: string | undefined): string {
 
 // ── Main component ─────────────────────────────────────────
 export function DashboardPage() {
-  const { profile, organization, isAdmin, isFacilitator } = useAuth()
+  const { profile, organization, isAdmin, isFacilitator, hasAccess } = useAuth()
   const [courses, setCourses] = useState<BflCourse[]>([])
   const [completedLessons, setCompletedLessons] = useState(0)
   const [newContactRequests, setNewContactRequests] = useState(0)
@@ -94,12 +83,14 @@ export function DashboardPage() {
   useEffect(() => {
     async function load() {
       try {
-        const { data: courseData } = await supabase
-          .from('bfl_courses')
-          .select('*')
-          .eq('is_published', true)
-          .order('sort_order', { ascending: true })
-        setCourses((courseData ?? []) as BflCourse[])
+        if (hasAccess) {
+          const { data: courseData } = await supabase
+            .from('bfl_courses')
+            .select('*')
+            .eq('is_published', true)
+            .order('sort_order', { ascending: true })
+          setCourses((courseData ?? []) as BflCourse[])
+        }
 
         if (profile) {
           const { count } = await supabase
@@ -136,7 +127,7 @@ export function DashboardPage() {
       }
     }
     load()
-  }, [profile, isAdmin])
+  }, [profile, isAdmin, hasAccess])
 
   // Live countdown ticker
   useEffect(() => {
@@ -153,261 +144,230 @@ export function DashboardPage() {
     : 0
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-8">
+    <div className="max-w-5xl mx-auto space-y-12 pb-8">
 
       {/* Welcome header */}
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-        <h1 className="font-display font-bold text-2xl text-bfl-white">
-          Hey {profile?.display_name ?? 'Willkommen'}! 👋
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
+        <p className="text-xs font-medium uppercase tracking-[0.25em] text-bfl-gray-2 mb-3">
+          {roleLabel(profile?.role)}
+          {organization && <span className="text-bfl-gray-3"> · {organization.name}</span>}
+        </p>
+        <h1 className="font-display font-medium tracking-display text-4xl sm:text-5xl text-bfl-white">
+          Hey {profile?.display_name ?? 'Willkommen'}.
         </h1>
-        <div className="flex flex-wrap items-center gap-2 mt-1">
-          <Badge color="cyan" size="sm">{roleLabel(profile?.role)}</Badge>
-          {organization && (
-            <span className="text-bfl-gray-2 text-sm">{organization.name}</span>
-          )}
-          {organization?.city && (
-            <span className="text-bfl-gray-3 text-xs">· {organization.city}</span>
-          )}
-        </div>
       </motion.div>
 
-      {/* Admin panel (only for admins) */}
+      {/* Admin panel */}
       {isAdmin && (
-        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.02 }}>
-          <h2 className="font-display font-semibold text-bfl-white text-sm mb-3 flex items-center gap-2">
-            <Star className="w-4 h-4 text-bfl-cyan" /> Admin-Überblick
-          </h2>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            <AdminStat
-              label="Neue Anfragen"
-              value={newContactRequests || '–'}
-              icon={<MessageSquare className="w-4 h-4" />}
-              to="/app/admin/kontakte"
-            />
-            <AdminStat
-              label="Jugendzentren"
-              value={orgCount || '–'}
-              icon={<Building2 className="w-4 h-4" />}
-              to="/app/admin/organisationen"
-            />
-            <AdminStat
-              label="Neue Signups (7d)"
-              value={newSignups || '–'}
-              icon={<Users className="w-4 h-4" />}
-              to="/app/admin"
-            />
-          </div>
+        <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.02 }}>
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-bfl-gray-2 mb-3">Admin-Überblick</p>
+          <Card className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 divide-bfl-gray-3">
+            <AdminStat label="Neue Anfragen" value={newContactRequests || '–'} icon={<MessageSquare className="w-4 h-4" />} to="/app/admin/kontakte" />
+            <AdminStat label="Jugendzentren" value={orgCount || '–'} icon={<Building2 className="w-4 h-4" />} to="/app/admin/organisationen" />
+            <AdminStat label="Neue Signups (7 Tage)" value={newSignups || '–'} icon={<Users className="w-4 h-4" />} to="/app/admin" />
+          </Card>
         </motion.div>
       )}
 
       {/* Facilitator note */}
       {isFacilitator && !isAdmin && (
         <motion.div
-          initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.02 }}
-          className="p-4 rounded-xl bg-bfl-violet/10 border border-bfl-violet/20 flex items-center gap-3"
+          initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.02 }}
+          className="flex items-start gap-3 pl-4 border-l-2 border-bfl-violet-2/40"
         >
-          <Users className="w-5 h-5 text-bfl-violet-2 flex-shrink-0" />
-          <div>
-            <p className="text-sm font-semibold text-bfl-white">Betreuer-Bereich</p>
-            <p className="text-xs text-bfl-gray-2">
-              Materialien, Gruppenübersicht und Session-Planung findest du im{' '}
-              <Link to="/app/betreuer" className="text-bfl-violet-2 hover:underline">Betreuerbereich</Link>.
-            </p>
-          </div>
+          <Users className="w-4 h-4 text-bfl-violet-2 flex-shrink-0 mt-0.5" />
+          <p className="text-sm text-bfl-gray-1 leading-relaxed">
+            Materialien, Gruppenübersicht und Session-Planung findest du im{' '}
+            <Link to="/app/betreuer" className="text-bfl-violet-2 hover:underline">Betreuerbereich</Link>.
+          </p>
         </motion.div>
       )}
 
       {/* Top row: Countdown + Progress */}
-      <div className="grid md:grid-cols-2 gap-4">
+      <div className="grid md:grid-cols-2 gap-px bg-bfl-gray-3 rounded-2xl overflow-hidden border border-bfl-gray-3">
 
         {/* Friday Live countdown */}
         <motion.div
-          initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}
-          className="p-5 rounded-2xl bg-gradient-to-br from-bfl-cyan/10 to-bfl-violet/5 border border-bfl-cyan/20 relative overflow-hidden"
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.05 }}
+          className="p-6 bg-bfl-navy-2"
         >
-          <div className="relative">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-2 h-2 rounded-full bg-bfl-cyan animate-pulse" />
-              <span className="text-xs font-medium text-bfl-cyan uppercase tracking-wider">Friday Live Lab</span>
-            </div>
-            <p className="font-display font-semibold text-bfl-white mb-4">Nächste Session</p>
-            <div className="flex items-center gap-4 mb-4">
-              <CountdownBox value={countdown.days} label="Tage" />
-              <span className="text-bfl-gray-3 font-mono font-bold text-xl">:</span>
-              <CountdownBox value={countdown.hours} label="Std." />
-              <span className="text-bfl-gray-3 font-mono font-bold text-xl">:</span>
-              <CountdownBox value={countdown.minutes} label="Min." />
-              <span className="text-bfl-gray-3 font-mono font-bold text-xl">:</span>
-              <CountdownBox value={countdown.seconds} label="Sek." />
-            </div>
-            <Link
-              to="/app/friday-live"
-              className="inline-flex items-center gap-1.5 text-sm text-bfl-cyan hover:underline font-medium"
-            >
-              Zum Live Lab <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+          <div className="flex items-center gap-2 mb-5">
+            <div className="w-1.5 h-1.5 rounded-full bg-bfl-cyan animate-pulse" />
+            <span className="text-xs font-medium text-bfl-gray-2 uppercase tracking-wider">Friday Live Lab · Nächste Session</span>
           </div>
+          <div className="flex items-center gap-5 mb-6">
+            <CountdownBox value={countdown.days} label="Tage" />
+            <span className="text-bfl-gray-3 font-mono text-xl -mt-4">/</span>
+            <CountdownBox value={countdown.hours} label="Std." />
+            <span className="text-bfl-gray-3 font-mono text-xl -mt-4">/</span>
+            <CountdownBox value={countdown.minutes} label="Min." />
+            <span className="text-bfl-gray-3 font-mono text-xl -mt-4">/</span>
+            <CountdownBox value={countdown.seconds} label="Sek." />
+          </div>
+          <Link
+            to="/app/friday-live"
+            className="inline-flex items-center gap-1.5 text-sm text-bfl-white hover:text-bfl-cyan transition-colors font-medium"
+          >
+            Zum Live Lab <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </motion.div>
 
         {/* Progress card */}
         <motion.div
-          initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
-          className="p-5 rounded-2xl bg-bfl-navy-2 border border-bfl-gray-3"
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }}
+          className="p-6 bg-bfl-navy-2"
         >
-          <div className="flex items-center gap-2 mb-3">
-            <TrendingUp className="w-4 h-4 text-bfl-violet-2" />
-            <span className="text-xs font-medium text-bfl-violet-2 uppercase tracking-wider">Mein Fortschritt</span>
+          <div className="flex items-center gap-2 mb-5">
+            <TrendingUp className="w-3.5 h-3.5 text-bfl-gray-2" />
+            <span className="text-xs font-medium text-bfl-gray-2 uppercase tracking-wider">Mein Fortschritt</span>
           </div>
-          {courses.length > 0 ? (
+          {!hasAccess ? (
+            <p className="text-sm text-bfl-gray-2 leading-relaxed">
+              Fortschritt wird sichtbar, sobald der Online-Zugang aktiv ist.{' '}
+              <Link to="/preise" className="text-bfl-cyan hover:underline">Zugang freischalten</Link>
+            </p>
+          ) : courses.length > 0 ? (
             <>
-              <p className="font-display font-semibold text-bfl-white mb-1">
-                {completedLessons} von {courses.length * 3} Lektionen abgeschlossen
+              <p className="font-display text-2xl text-bfl-white mb-4 tabular-nums">
+                {completedLessons} <span className="text-bfl-gray-2 text-base font-body">von {courses.length * 3} Lektionen</span>
               </p>
-              <div className="flex items-center gap-3 mb-4">
-                <ProgressBar value={Math.min(progressPercent, 100)} color="violet" size="sm" className="flex-1" />
-                <span className="text-xs text-bfl-gray-2 font-mono">{Math.min(progressPercent, 100)}%</span>
-              </div>
-              <p className="text-xs text-bfl-gray-2">
-                {courses.length} Lernpfade verfügbar
-              </p>
+              <ProgressBar value={Math.min(progressPercent, 100)} color="violet" size="sm" className="mb-4" />
               <Link
                 to="/app/module"
-                className="inline-flex items-center gap-1.5 text-sm text-bfl-violet-2 hover:underline font-medium mt-3"
+                className="inline-flex items-center gap-1.5 text-sm text-bfl-white hover:text-bfl-cyan transition-colors font-medium"
               >
                 Zum Lernbereich <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </>
           ) : (
-            <div className="flex flex-col items-center justify-center py-6 text-center">
-              <BookOpen className="w-8 h-8 text-bfl-gray-3 mb-3" />
-              <p className="text-bfl-gray-2 text-sm mb-2">Noch keine Module verfügbar</p>
+            <p className="text-sm text-bfl-gray-2">
+              Noch keine Module verfügbar.
               {isAdmin && (
-                <Link to="/app/admin/module" className="text-xs text-bfl-cyan hover:underline">
-                  Module verwalten →
-                </Link>
+                <Link to="/app/admin/module" className="text-bfl-cyan hover:underline ml-1">Module verwalten →</Link>
               )}
-            </div>
+            </p>
           )}
         </motion.div>
       </div>
 
       {/* Stats row */}
       <motion.div
-        initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}
-        className="grid grid-cols-2 md:grid-cols-4 gap-4"
+        initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}
+        className="grid grid-cols-2 md:grid-cols-4 divide-x divide-bfl-gray-3 border-y border-bfl-gray-3"
       >
         {[
-          { icon: <Star className="w-5 h-5" />, value: profile?.points ?? 0, label: 'Punkte', color: 'bfl-cyan' },
-          { icon: <BookOpen className="w-5 h-5" />, value: completedLessons, label: 'Lektionen', color: 'bfl-violet-2' },
-          { icon: <Trophy className="w-5 h-5" />, value: courses.length, label: 'Lernpfade', color: 'bfl-magenta' },
-          { icon: <Award className="w-5 h-5" />, value: 0, label: 'Badges', color: 'bfl-green' },
+          { value: profile?.points ?? 0, label: 'Punkte' },
+          { value: completedLessons, label: 'Lektionen' },
+          { value: courses.length, label: 'Lernpfade' },
+          { value: 0, label: 'Badges' },
         ].map((stat) => (
-          <Card key={stat.label} className="p-4">
-            <div className={`text-${stat.color} mb-2`}>{stat.icon}</div>
-            <p className={`font-display font-bold text-2xl text-${stat.color}`}>{stat.value}</p>
-            <p className="text-xs text-bfl-gray-2 mt-0.5">{stat.label}</p>
-          </Card>
+          <div key={stat.label} className="px-5 py-5 first:pl-0">
+            <p className="font-display font-medium text-3xl text-bfl-white tabular-nums">{stat.value}</p>
+            <p className="text-xs text-bfl-gray-2 mt-1.5 uppercase tracking-wide">{stat.label}</p>
+          </div>
         ))}
       </motion.div>
 
       {/* Quick actions */}
-      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
-        <h2 className="font-display font-semibold text-bfl-white text-sm mb-3 flex items-center gap-2">
-          <Zap className="w-4 h-4 text-bfl-cyan" /> Schnellzugriff
-        </h2>
-        <div className="grid grid-cols-4 md:grid-cols-8 gap-3">
+      <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
+        <p className="text-xs font-medium uppercase tracking-[0.2em] text-bfl-gray-2 mb-3">Schnellzugriff</p>
+        <Card className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-bfl-gray-3">
           <QuickAction to="/app/friday-live" icon={<Radio className="w-4 h-4" />} label="Live Lab" />
           <QuickAction to="/app/module" icon={<BookOpen className="w-4 h-4" />} label="Module" />
           <QuickAction to="/app/challenges" icon={<Trophy className="w-4 h-4" />} label="Challenge" />
           <QuickAction to="/app/upload" icon={<Upload className="w-4 h-4" />} label="Upload" />
-          <QuickAction to="/app/ki-lab" icon={<span className="text-sm">🤖</span>} label="KI-Lab" />
-          <QuickAction to="/app/galerie" icon={<span className="text-sm">🎥</span>} label="Galerie" />
+          <QuickAction to="/app/ki-lab" icon={<span className="text-sm leading-none">🤖</span>} label="KI-Lab" />
+          <QuickAction to="/app/galerie" icon={<span className="text-sm leading-none">🎥</span>} label="Galerie" />
           <QuickAction to="/app/ranking" icon={<Star className="w-4 h-4" />} label="Ranking" />
           <QuickAction to="/app/zertifikate" icon={<Award className="w-4 h-4" />} label="Zertifikate" />
-        </div>
-      </motion.div>
-
-      {/* Learning paths */}
-      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}>
-        <Card>
-          <div className="px-5 py-4 border-b border-bfl-gray-3 flex items-center justify-between">
-            <h2 className="font-display font-semibold text-bfl-white text-sm">Lernpfade</h2>
-            <Link to="/app/module" className="text-xs text-bfl-cyan hover:underline flex items-center gap-1">
-              Alle <ChevronRight className="w-3 h-3" />
-            </Link>
-          </div>
-          <div className="divide-y divide-bfl-gray-3">
-            {courses.slice(0, 5).map((course) => (
-              <Link
-                key={course.id}
-                to="/app/module"
-                className="flex items-center gap-3 px-5 py-3 hover:bg-bfl-navy-3 transition-colors group"
-              >
-                <div className="w-8 h-8 rounded-lg bg-bfl-violet/10 flex items-center justify-center text-xs font-mono font-bold text-bfl-violet-2 flex-shrink-0">
-                  {course.module_number ?? course.sort_order}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm text-bfl-white truncate group-hover:text-bfl-cyan transition-colors">
-                    {course.title}
-                  </p>
-                  <p className="text-xs text-bfl-gray-2">
-                    {course.duration_minutes ? `${course.duration_minutes} Min.` : '–'} ·{' '}
-                    {course.level ?? course.difficulty ?? 'beginner'}
-                  </p>
-                </div>
-                <Badge
-                  color={
-                    course.difficulty === 'beginner' || course.level === 'beginner'
-                      ? 'green'
-                      : course.difficulty === 'intermediate' || course.level === 'intermediate'
-                        ? 'cyan'
-                        : 'orange'
-                  }
-                  size="sm"
-                >
-                  {course.difficulty === 'beginner' || course.level === 'beginner'
-                    ? 'Einst.'
-                    : course.difficulty === 'intermediate' || course.level === 'intermediate'
-                      ? 'Mittel'
-                      : 'Fortg.'}
-                </Badge>
-              </Link>
-            ))}
-            {courses.length === 0 && (
-              <div className="px-5 py-8 text-center">
-                <BookOpen className="w-8 h-8 text-bfl-gray-3 mx-auto mb-3" />
-                <p className="text-sm text-bfl-gray-2 mb-2">Noch keine Lernpfade verfügbar</p>
-                <p className="text-xs text-bfl-gray-3">
-                  Lernpfade werden von deinem Betreuer freigeschaltet.
-                </p>
-              </div>
-            )}
-          </div>
         </Card>
       </motion.div>
 
+      {/* Learning paths */}
+      <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}>
+        <div className="flex items-center justify-between mb-3">
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-bfl-gray-2">Lernpfade</p>
+          {hasAccess && courses.length > 0 && (
+            <Link to="/app/module" className="text-xs text-bfl-gray-2 hover:text-bfl-cyan transition-colors flex items-center gap-1">
+              Alle <ChevronRight className="w-3 h-3" />
+            </Link>
+          )}
+        </div>
+        {!hasAccess ? (
+          <AccessLocked
+            title="Lernpfade sind Teil des Online-Zugangs"
+            description="Module, Videos und Challenges sind für Jugendzentren mit aktivem Online-Zugang freigeschaltet."
+          />
+        ) : (
+          <Card>
+            <div className="divide-y divide-bfl-gray-3">
+              {courses.slice(0, 5).map((course) => (
+                <Link
+                  key={course.id}
+                  to="/app/module"
+                  className="flex items-center gap-4 px-5 py-4 hover:bg-bfl-navy-3/40 transition-colors group"
+                >
+                  <span className="text-xs font-mono text-bfl-gray-3 w-5 flex-shrink-0 tabular-nums">
+                    {String(course.module_number ?? course.sort_order).padStart(2, '0')}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-bfl-white truncate group-hover:text-bfl-cyan transition-colors">
+                      {course.title}
+                    </p>
+                    <p className="text-xs text-bfl-gray-2 mt-0.5">
+                      {course.duration_minutes ? `${course.duration_minutes} Min.` : '–'} ·{' '}
+                      {course.level ?? course.difficulty ?? 'beginner'}
+                    </p>
+                  </div>
+                  <Badge
+                    color={
+                      course.difficulty === 'beginner' || course.level === 'beginner'
+                        ? 'green'
+                        : course.difficulty === 'intermediate' || course.level === 'intermediate'
+                          ? 'cyan'
+                          : 'orange'
+                    }
+                    size="sm"
+                  >
+                    {course.difficulty === 'beginner' || course.level === 'beginner'
+                      ? 'Einst.'
+                      : course.difficulty === 'intermediate' || course.level === 'intermediate'
+                        ? 'Mittel'
+                        : 'Fortg.'}
+                  </Badge>
+                </Link>
+              ))}
+              {courses.length === 0 && (
+                <div className="px-5 py-10 text-center">
+                  <BookOpen className="w-6 h-6 text-bfl-gray-3 mx-auto mb-3" />
+                  <p className="text-sm text-bfl-gray-2">Noch keine Lernpfade verfügbar</p>
+                </div>
+              )}
+            </div>
+          </Card>
+        )}
+      </motion.div>
+
       {/* Upload empty state */}
-      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
-        <Card>
-          <div className="px-5 py-4 border-b border-bfl-gray-3 flex items-center justify-between">
-            <h2 className="font-display font-semibold text-bfl-white text-sm">Meine Uploads</h2>
-            <Link to="/app/galerie" className="text-xs text-bfl-cyan hover:underline flex items-center gap-1">
-              Galerie <ChevronRight className="w-3 h-3" />
-            </Link>
-          </div>
-          <div className="px-5 py-8 text-center">
-            <Upload className="w-8 h-8 text-bfl-gray-3 mx-auto mb-3" />
-            <p className="text-sm text-bfl-gray-2 mb-2">Noch keine Uploads</p>
-            <p className="text-xs text-bfl-gray-3 mb-4">
-              Lade deinen ersten Beat hoch — er erscheint hier nach Freigabe durch deinen Betreuer.
-            </p>
-            <Link
-              to="/app/upload"
-              className="inline-flex items-center gap-1.5 text-sm text-bfl-cyan hover:underline"
-            >
-              Jetzt hochladen <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
+      <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
+        <div className="flex items-center justify-between mb-3">
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-bfl-gray-2">Meine Uploads</p>
+          <Link to="/app/galerie" className="text-xs text-bfl-gray-2 hover:text-bfl-cyan transition-colors flex items-center gap-1">
+            Galerie <ChevronRight className="w-3 h-3" />
+          </Link>
+        </div>
+        <Card className="px-5 py-10 text-center">
+          <Upload className="w-6 h-6 text-bfl-gray-3 mx-auto mb-3" />
+          <p className="text-sm text-bfl-gray-2 mb-1">Noch keine Uploads</p>
+          <p className="text-xs text-bfl-gray-3 mb-4 max-w-sm mx-auto">
+            Lade deinen ersten Beat hoch — er erscheint hier nach Freigabe durch deinen Betreuer.
+          </p>
+          <Link
+            to="/app/upload"
+            className="inline-flex items-center gap-1.5 text-sm text-bfl-white hover:text-bfl-cyan transition-colors font-medium"
+          >
+            Jetzt hochladen <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </Card>
       </motion.div>
     </div>

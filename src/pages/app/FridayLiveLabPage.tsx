@@ -1,12 +1,21 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { Radio, ExternalLink, Play, BookOpen, Clock, Calendar } from 'lucide-react'
-import { getUpcomingSessions, getPastSessions } from '@/lib/db/liveSessions'
+import { Radio, ExternalLink, Play, BookOpen, Clock, Calendar, UserCheck, UserPlus } from 'lucide-react'
+import toast from 'react-hot-toast'
+import {
+  getUpcomingSessions,
+  getPastSessions,
+  getMyRegistrations,
+  registerForSession,
+  unregisterFromSession,
+} from '@/lib/db/liveSessions'
+import { useAuth } from '@/contexts/AuthContext'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { SafetyNotice } from '@/components/ui/SafetyNotice'
+import { AccessLocked } from '@/components/ui/AccessLocked'
 import { AnimatedSoundwave } from '@/components/public/AnimatedSoundwave'
 import { formatDate, getNextFriday, getCountdown } from '@/lib/utils'
 import type { LiveSession } from '@/types/domain'
@@ -22,20 +31,60 @@ function CountdownUnit({ v, label }: { v: number; label: string }) {
 }
 
 export function FridayLiveLabPage() {
+  const { profile, hasAccess } = useAuth()
   const [upcoming, setUpcoming] = useState<LiveSession[]>([])
   const [past, setPast] = useState<LiveSession[]>([])
+  const [registeredSessionIds, setRegisteredSessionIds] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(true)
+  const [registering, setRegistering] = useState<string | null>(null)
   const [countdown, setCountdown] = useState(getCountdown(getNextFriday()))
 
   useEffect(() => {
     async function load() {
-      const [up, p] = await Promise.all([getUpcomingSessions(3), getPastSessions(5)])
+      if (!hasAccess) {
+        setLoading(false)
+        return
+      }
+
+      const [up, p, myRegistrations] = await Promise.all([
+        getUpcomingSessions(3),
+        getPastSessions(5),
+        profile ? getMyRegistrations(profile.user_id) : Promise.resolve([]),
+      ])
       setUpcoming(up)
       setPast(p)
+      setRegisteredSessionIds(new Set(myRegistrations.map((r) => r.session_id)))
       setLoading(false)
     }
     load()
-  }, [])
+  }, [hasAccess, profile])
+
+  async function handleToggleRegistration(sessionId: string) {
+    if (!profile || registering) return
+    const isRegistered = registeredSessionIds.has(sessionId)
+    setRegistering(sessionId)
+
+    try {
+      if (isRegistered) {
+        await unregisterFromSession(sessionId, profile.user_id)
+        setRegisteredSessionIds((prev) => {
+          const next = new Set(prev)
+          next.delete(sessionId)
+          return next
+        })
+        toast.success('Anmeldung storniert')
+      } else {
+        await registerForSession(sessionId, profile.user_id)
+        setRegisteredSessionIds((prev) => new Set(prev).add(sessionId))
+        toast.success('Für Friday Live angemeldet!')
+      }
+    } catch (err) {
+      console.error('[BFL Live] Anmeldung fehlgeschlagen:', err)
+      toast.error('Das hat nicht geklappt. Bitte erneut versuchen.')
+    } finally {
+      setRegistering(null)
+    }
+  }
 
   useEffect(() => {
     const target = upcoming[0]?.session_date
@@ -47,7 +96,19 @@ export function FridayLiveLabPage() {
 
   if (loading) return <LoadingState />
 
+  if (!hasAccess) {
+    return (
+      <div className="max-w-4xl mx-auto">
+        <AccessLocked
+          title="Friday Live ist Teil des Online-Zugangs"
+          description="Wöchentliche Live-Sessions mit Tolga sind für Jugendzentren mit aktivem Online-Zugang freigeschaltet. Sprich dein Jugendzentrum an oder schalte den Zugang frei."
+        />
+      </div>
+    )
+  }
+
   const next = upcoming[0] ?? null
+  const isNextRegistered = next ? registeredSessionIds.has(next.id) : false
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -91,17 +152,31 @@ export function FridayLiveLabPage() {
           </div>
 
           {/* CTA */}
-          {next?.meeting_url ? (
-            <a href={next.meeting_url} target="_blank" rel="noopener noreferrer">
-              <Button size="lg" leftIcon={<Radio className="w-4 h-4" />}>
-                Jetzt beitreten <ExternalLink className="w-3.5 h-3.5" />
+          <div className="flex flex-wrap gap-3">
+            {next?.meeting_url ? (
+              <a href={next.meeting_url} target="_blank" rel="noopener noreferrer">
+                <Button size="lg" leftIcon={<Radio className="w-4 h-4" />}>
+                  Jetzt beitreten <ExternalLink className="w-3.5 h-3.5" />
+                </Button>
+              </a>
+            ) : (
+              <Button size="lg" variant="secondary" disabled>
+                Meeting-Link folgt bald
               </Button>
-            </a>
-          ) : (
-            <Button size="lg" variant="secondary" disabled>
-              Meeting-Link folgt bald
-            </Button>
-          )}
+            )}
+
+            {next && (
+              <Button
+                size="lg"
+                variant={isNextRegistered ? 'outline' : 'secondary'}
+                isLoading={registering === next.id}
+                leftIcon={isNextRegistered ? <UserCheck className="w-4 h-4" /> : <UserPlus className="w-4 h-4" />}
+                onClick={() => handleToggleRegistration(next.id)}
+              >
+                {isNextRegistered ? 'Angemeldet' : 'Live anmelden'}
+              </Button>
+            )}
+          </div>
         </div>
       </motion.div>
 
@@ -126,20 +201,31 @@ export function FridayLiveLabPage() {
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
           <h2 className="font-display font-semibold text-bfl-white mb-3">Kommende Sessions</h2>
           <div className="space-y-3">
-            {upcoming.slice(1).map((s) => (
-              <Card key={s.id} className="p-4 flex items-center gap-4">
-                <div className="w-10 h-10 rounded-lg bg-bfl-navy-3 flex items-center justify-center flex-shrink-0">
-                  <Radio className="w-4 h-4 text-bfl-cyan" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-medium text-bfl-white text-sm truncate">{s.title}</p>
-                  {s.session_date && (
-                    <p className="text-xs text-bfl-gray-2">{formatDate(s.session_date)}, {s.start_time} Uhr</p>
-                  )}
-                </div>
-                {s.theme && <Badge color="cyan" size="sm">{s.theme}</Badge>}
-              </Card>
-            ))}
+            {upcoming.slice(1).map((s) => {
+              const registered = registeredSessionIds.has(s.id)
+              return (
+                <Card key={s.id} className="p-4 flex items-center gap-4">
+                  <div className="w-10 h-10 rounded-lg bg-bfl-navy-3 flex items-center justify-center flex-shrink-0">
+                    <Radio className="w-4 h-4 text-bfl-cyan" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-bfl-white text-sm truncate">{s.title}</p>
+                    {s.session_date && (
+                      <p className="text-xs text-bfl-gray-2">{formatDate(s.session_date)}, {s.start_time} Uhr</p>
+                    )}
+                  </div>
+                  {s.theme && <Badge color="cyan" size="sm">{s.theme}</Badge>}
+                  <Button
+                    size="sm"
+                    variant={registered ? 'outline' : 'secondary'}
+                    isLoading={registering === s.id}
+                    onClick={() => handleToggleRegistration(s.id)}
+                  >
+                    {registered ? 'Angemeldet' : 'Anmelden'}
+                  </Button>
+                </Card>
+              )
+            })}
           </div>
         </motion.div>
       )}

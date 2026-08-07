@@ -1,16 +1,6 @@
 import { supabase } from '../supabase/client'
 import type { BflChallengeSubmission } from '@/types/database'
 
-export async function getPendingUploadsForOrg(_orgId: string): Promise<BflChallengeSubmission[]> {
-  const { data, error } = await supabase
-    .from('bfl_challenge_submissions')
-    .select('*')
-    .eq('status', 'submitted')
-    .order('created_at', { ascending: false })
-  if (error) throw error
-  return data ?? []
-}
-
 export async function getApprovedUploads(): Promise<BflChallengeSubmission[]> {
   const { data, error } = await supabase
     .from('bfl_challenge_submissions')

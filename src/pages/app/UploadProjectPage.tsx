@@ -11,6 +11,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/Button'
 import { Input, Textarea } from '@/components/ui/Input'
 import { SafetyNotice } from '@/components/ui/SafetyNotice'
+import { AccessLocked } from '@/components/ui/AccessLocked'
 
 const schema = z.object({
   challenge_id: z.string().optional(),
@@ -22,7 +23,7 @@ type FormValues = z.infer<typeof schema>
 interface Challenge { id: string; title: string }
 
 export function UploadProjectPage() {
-  const { profile } = useAuth()
+  const { profile, hasAccess } = useAuth()
   const [submitted, setSubmitted] = useState(false)
   const [challenges, setChallenges] = useState<Challenge[]>([])
 
@@ -54,6 +55,17 @@ export function UploadProjectPage() {
       console.error('[BFL Upload]', err)
       toast.error('Upload fehlgeschlagen. Bitte erneut versuchen.')
     }
+  }
+
+  if (!hasAccess) {
+    return (
+      <div className="max-w-lg mx-auto">
+        <AccessLocked
+          title="Uploads sind Teil des Online-Zugangs"
+          description="Projekte einreichen und in der Galerie erscheinen ist für Jugendzentren mit aktivem Online-Zugang freigeschaltet. Sprich dein Jugendzentrum an oder schalte den Zugang frei."
+        />
+      </div>
+    )
   }
 
   if (submitted) {

@@ -61,7 +61,7 @@ export function ContactPage() {
             Wir antworten innerhalb von 24 Stunden.
           </p>
           <div className="space-y-4 text-sm text-bfl-gray-1">
-            <p>📧 <a href="mailto:hallo@beatboxfuturelab.de" className="text-bfl-cyan hover:underline">hallo@beatboxfuturelab.de</a></p>
+            <p>📧 <a href="mailto:kustolga46@gmail.com" className="text-bfl-cyan hover:underline">kustolga46@gmail.com</a></p>
             <p>🌐 Antwortzeit: Montag – Freitag, innerhalb 24 h</p>
           </div>
         </div>

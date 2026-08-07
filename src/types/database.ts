@@ -325,6 +325,8 @@ export interface DbFacilitatorMaterial {
 // BFL-specific tables (bfl_* schema — active database)
 // ============================================================
 
+export type BflSubscriptionStatus = 'trial' | 'active' | 'paused' | 'cancelled'
+
 export interface BflMember {
   id: string
   user_id: string
@@ -335,6 +337,7 @@ export interface BflMember {
   avatar_url: string | null
   points: number
   age_group: string | null
+  access_trial_ends_at: string | null
   updated_at: string
   created_at: string
 }
@@ -346,6 +349,8 @@ export interface BflOrganization {
   contact_email: string | null
   contact_person: string | null
   notes: string | null
+  subscription_status: BflSubscriptionStatus
+  trial_ends_at: string | null
   created_at: string
   // Optional extended fields (added by future migrations)
   description?: string | null
@@ -353,6 +358,45 @@ export interface BflOrganization {
   plan?: 'future_lab' | 'future_lab_ultra' | null
   comments_enabled?: boolean
   likes_enabled?: boolean
+}
+
+export interface BflLiveSession {
+  id: string
+  title: string
+  description: string | null
+  session_date: string | null
+  start_time: string | null
+  end_time: string | null
+  meeting_url: string | null
+  replay_url: string | null
+  theme: string | null
+  homework: string | null
+  is_published: boolean
+  created_at: string
+}
+
+export interface BflLiveRegistration {
+  id: string
+  session_id: string
+  user_id: string
+  created_at: string
+}
+
+export type BflContactStatus = 'new' | 'contacted' | 'planned' | 'closed'
+
+export interface BflContactRequest {
+  id: string
+  organization_name: string | null
+  contact_name: string | null
+  email: string
+  phone: string | null
+  city: string | null
+  requested_format: string | null
+  group_size: string | null
+  age_group: string | null
+  message: string | null
+  status: BflContactStatus
+  created_at: string
 }
 
 export interface BflAuthEvent {

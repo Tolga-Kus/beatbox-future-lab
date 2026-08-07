@@ -8,14 +8,14 @@ import { LoadingState } from '@/components/ui/LoadingState'
 import { formatDate } from '@/lib/utils'
 import { Eye, EyeOff } from 'lucide-react'
 import toast from 'react-hot-toast'
-import type { DbLiveSession } from '@/types/database'
+import type { BflLiveSession } from '@/types/database'
 
 export function AdminLiveSessionsPage() {
-  const [sessions, setSessions] = useState<DbLiveSession[]>([])
+  const [sessions, setSessions] = useState<BflLiveSession[]>([])
   const [loading, setLoading] = useState(true)
   useEffect(() => { getAllSessions().then(setSessions).finally(() => setLoading(false)) }, [])
 
-  async function toggle(s: DbLiveSession) {
+  async function toggle(s: BflLiveSession) {
     try {
       await updateSession(s.id, { is_published: !s.is_published })
       setSessions(prev => prev.map(x => x.id === s.id ? { ...x, is_published: !x.is_published } : x))

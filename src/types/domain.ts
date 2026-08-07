@@ -5,11 +5,12 @@
 import type {
   BflMember,
   BflOrganization,
+  BflLiveSession,
+  BflLiveRegistration,
   DbBadge,
   DbWeeklyModule,
   DbModuleStep,
   DbUserStepProgress,
-  DbLiveSession,
   DbChallenge,
   DbCreativePath,
   DbCreativePathStep,
@@ -31,7 +32,8 @@ export type Badge = DbBadge
 export type WeeklyModule = DbWeeklyModule
 export type ModuleStep = DbModuleStep
 export type UserStepProgress = DbUserStepProgress
-export type LiveSession = DbLiveSession
+export type LiveSession = BflLiveSession
+export type LiveRegistration = BflLiveRegistration
 export type Challenge = DbChallenge
 export type CreativePath = DbCreativePath
 export type CreativePathStep = DbCreativePathStep

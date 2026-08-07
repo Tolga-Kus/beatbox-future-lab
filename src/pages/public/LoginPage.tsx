@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase/client'
 import { logAuthEvent } from '../../lib/supabase/auth'
 
 type AuthMode = 'login' | 'register' | 'reset'
+type AccountType = 'participant' | 'facilitator'
 
 function translateSupabaseError(msg: string): string {
   if (msg.includes('Invalid login credentials'))
@@ -29,9 +30,13 @@ export function LoginPage() {
   const from = (location.state as { from?: { pathname: string } })?.from?.pathname ?? '/app/dashboard'
 
   const [mode, setMode] = useState<AuthMode>('login')
+  const [accountType, setAccountType] = useState<AccountType>('participant')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [displayName, setDisplayName] = useState('')
+  const [orgName, setOrgName] = useState('')
+  const [orgCity, setOrgCity] = useState('')
+  const [orgContact, setOrgContact] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
@@ -68,11 +73,25 @@ export function LoginPage() {
       if (!email || !password) throw new Error('Bitte E-Mail und Passwort eingeben.')
 
       if (mode === 'register') {
+        if (accountType === 'facilitator' && !orgName.trim()) {
+          throw new Error('Bitte Name des Jugendzentrums eingeben.')
+        }
+
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
-            data: { display_name: displayName || email.split('@')[0] },
+            data: {
+              display_name: displayName || email.split('@')[0],
+              account_type: accountType,
+              ...(accountType === 'facilitator'
+                ? {
+                    organization_name: orgName.trim(),
+                    organization_city: orgCity.trim() || null,
+                    organization_contact: orgContact.trim() || displayName || null,
+                  }
+                : {}),
+            },
           },
         })
 
@@ -200,6 +219,33 @@ export function LoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-5">
             {mode === 'register' && (
+              <div className="flex rounded-full border border-white/10 bg-black/25 p-1">
+                <button
+                  type="button"
+                  onClick={() => setAccountType('participant')}
+                  className={`flex-1 rounded-full px-4 py-2.5 text-xs font-black transition ${
+                    accountType === 'participant'
+                      ? 'bg-cyan-300 text-slate-950'
+                      : 'text-slate-300 hover:bg-white/10'
+                  }`}
+                >
+                  Teilnehmer:in
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAccountType('facilitator')}
+                  className={`flex-1 rounded-full px-4 py-2.5 text-xs font-black transition ${
+                    accountType === 'facilitator'
+                      ? 'bg-cyan-300 text-slate-950'
+                      : 'text-slate-300 hover:bg-white/10'
+                  }`}
+                >
+                  Jugendzentrum
+                </button>
+              </div>
+            )}
+
+            {mode === 'register' && (
               <label className="block">
                 <span className="mb-2 block text-sm font-bold text-slate-300">
                   Name (optional)
@@ -212,6 +258,49 @@ export function LoginPage() {
                   className="w-full rounded-2xl border border-white/10 bg-black/30 px-5 py-4 text-white outline-none transition placeholder:text-slate-500 focus:border-cyan-300/60"
                 />
               </label>
+            )}
+
+            {mode === 'register' && accountType === 'facilitator' && (
+              <div className="space-y-5 rounded-2xl border border-cyan-300/20 bg-cyan-300/[0.04] p-5">
+                <label className="block">
+                  <span className="mb-2 block text-sm font-bold text-slate-300">
+                    Name des Jugendzentrums
+                  </span>
+                  <input
+                    value={orgName}
+                    onChange={(e) => setOrgName(e.target.value)}
+                    placeholder="z. B. Jugendzentrum Nordstadt"
+                    autoComplete="organization"
+                    required
+                    className="w-full rounded-2xl border border-white/10 bg-black/30 px-5 py-4 text-white outline-none transition placeholder:text-slate-500 focus:border-cyan-300/60"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="mb-2 block text-sm font-bold text-slate-300">
+                    Stadt (optional)
+                  </span>
+                  <input
+                    value={orgCity}
+                    onChange={(e) => setOrgCity(e.target.value)}
+                    placeholder="z. B. Köln"
+                    autoComplete="address-level2"
+                    className="w-full rounded-2xl border border-white/10 bg-black/30 px-5 py-4 text-white outline-none transition placeholder:text-slate-500 focus:border-cyan-300/60"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="mb-2 block text-sm font-bold text-slate-300">
+                    Ansprechperson (optional)
+                  </span>
+                  <input
+                    value={orgContact}
+                    onChange={(e) => setOrgContact(e.target.value)}
+                    placeholder="Wer betreut die Gruppe?"
+                    className="w-full rounded-2xl border border-white/10 bg-black/30 px-5 py-4 text-white outline-none transition placeholder:text-slate-500 focus:border-cyan-300/60"
+                  />
+                </label>
+              </div>
             )}
 
             <label className="block">

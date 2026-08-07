@@ -24,13 +24,28 @@ interface AuthEventPayload {
   }
 }
 
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+}
+
+function jsonResponse(body: unknown, status: number): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+  })
+}
+
 Deno.serve(async (req: Request) => {
+  // Browser CORS preflight
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: CORS_HEADERS })
+  }
+
   // Only accept POST
   if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-      status: 405,
-      headers: { 'Content-Type': 'application/json' },
-    })
+    return jsonResponse({ error: 'Method not allowed' }, 405)
   }
 
   // Accept both:
@@ -45,10 +60,7 @@ Deno.serve(async (req: Request) => {
 
   // If secret is set and it doesn't match, and it's not a JWT call from Supabase, reject
   if (secret && !isWebhookCall && !isJwtCall) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-      status: 401,
-      headers: { 'Content-Type': 'application/json' },
-    })
+    return jsonResponse({ error: 'Unauthorized' }, 401)
   }
 
   // For JWT calls, verify with Supabase (light check: token must exist)
@@ -60,10 +72,7 @@ Deno.serve(async (req: Request) => {
   try {
     payload = await req.json()
   } catch {
-    return new Response(JSON.stringify({ error: 'Invalid JSON' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    })
+    return jsonResponse({ error: 'Invalid JSON' }, 400)
   }
 
   const { record } = payload
@@ -75,10 +84,7 @@ Deno.serve(async (req: Request) => {
 
   // Only notify on signup (extend as needed)
   if (eventType !== 'signup') {
-    return new Response(JSON.stringify({ skipped: true, reason: 'Only signups trigger emails' }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    })
+    return jsonResponse({ skipped: true, reason: 'Only signups trigger emails' }, 200)
   }
 
   const resendApiKey = Deno.env.get('RESEND_API_KEY')
@@ -86,10 +92,7 @@ Deno.serve(async (req: Request) => {
 
   if (!resendApiKey || !adminEmail) {
     console.warn('[BFL Notify] RESEND_API_KEY oder ADMIN_NOTIFY_EMAIL fehlt — E-Mail wird nicht gesendet.')
-    return new Response(
-      JSON.stringify({ ok: false, reason: 'Missing secrets — event logged but no email sent.' }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    )
+    return jsonResponse({ ok: false, reason: 'Missing secrets — event logged but no email sent.' }, 200)
   }
 
   const emailBody = {
@@ -131,22 +134,13 @@ Deno.serve(async (req: Request) => {
     if (!resendResponse.ok) {
       const resendError = await resendResponse.text()
       console.error('[BFL Notify] Resend-Fehler:', resendError)
-      return new Response(
-        JSON.stringify({ ok: false, error: 'Email send failed', detail: resendError }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      )
+      return jsonResponse({ ok: false, error: 'Email send failed', detail: resendError }, 200)
     }
 
     console.log(`[BFL Notify] Benachrichtigung gesendet für: ${userEmail}`)
-    return new Response(JSON.stringify({ ok: true }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    })
+    return jsonResponse({ ok: true }, 200)
   } catch (err) {
     console.error('[BFL Notify] Netzwerkfehler beim E-Mail-Versand:', err)
-    return new Response(
-      JSON.stringify({ ok: false, error: 'Network error' }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    )
+    return jsonResponse({ ok: false, error: 'Network error' }, 200)
   }
 })
