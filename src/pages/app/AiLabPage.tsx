@@ -77,7 +77,7 @@ export function AiLabPage() {
                           </button>
                         </div>
                         <p className="text-xs text-bfl-gray-2 mt-2">
-                          📋 Kopiere diesen Prompt und füge ihn in ChatGPT, Gemini oder ein anderes KI-Tool ein.
+                          📋 Kopiere diesen Prompt und füge ihn in ein geeignetes KI-Tool ein.
                           Ersetze die Platzhalter in eckigen Klammern.
                         </p>
                       </div>
